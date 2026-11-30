@@ -23,14 +23,20 @@ add_library(leta_adapters STATIC
     http/httplib_server.cpp
     http/index_routes.hpp
     http/index_routes.cpp
+    http/json_duration.hpp
+    http/json_duration.cpp
     http/json_string.hpp
     http/json_string.cpp
     http/json_timestamp.hpp
     http/json_timestamp.cpp
     http/request_id.hpp
     http/request_id.cpp
+    http/search_routes.hpp
+    http/search_routes.cpp
     http/system_routes.hpp
     http/system_routes.cpp
+    logging/json_log.hpp
+    logging/json_log.cpp
     storage/in_memory_index_repository.hpp
     storage/in_memory_index_repository.cpp)
 target_link_libraries(leta_adapters
@@ -38,6 +44,6 @@ target_link_libraries(leta_adapters
     # PRIVATE: only httplib_server.cpp includes httplib.h. Nothing that includes an adapters header
     # sees an httplib type (ADR-003); the integration tests link it themselves for the client.
     PRIVATE httplib::httplib
-    # PRIVATE likewise: only index_routes.cpp and document_routes.cpp include simdjson.h (ADR-004).
+    # PRIVATE likewise: only the *_routes.cpp files that read bodies include simdjson.h (ADR-004).
     simdjson::simdjson)
 leta_enable_diagnostics(leta_adapters)

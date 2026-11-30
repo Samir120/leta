@@ -10,9 +10,11 @@ ErrorType error_type(ErrorCode code) noexcept {
         case ErrorCode::PayloadTooLarge:
         case ErrorCode::InvalidIndexUid:
         case ErrorCode::UnknownField:
+        case ErrorCode::InvalidSearchParameter:
         case ErrorCode::IndexAlreadyExists:
             return ErrorType::InvalidRequest;
         case ErrorCode::RouteNotFound:
+        case ErrorCode::IndexNotFound:
             return ErrorType::NotFound;
         case ErrorCode::Internal:
             return ErrorType::Internal;

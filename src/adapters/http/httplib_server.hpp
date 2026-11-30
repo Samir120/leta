@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "adapters/logging/json_log.hpp"
 #include "application/http_server.hpp"
 #include "core/result.hpp"
 
@@ -16,12 +17,13 @@ namespace leta::http {
 /// of the server.
 ///
 /// Every response it writes carries X-Request-Id (FR-73); every error it writes, including the
-/// ones the library raises before any route runs, carries an FR-71 body.
+/// ones the library raises before any route runs, carries an FR-71 body; every response it writes
+/// is logged as one line on `json_log` (FR-65), and so is every exception a handler throws.
 class HttplibServer final : public application::HttpServer {
 public:
     /// Throws std::invalid_argument when options.worker_threads is 0: a pool of no threads accepts
     /// connections and never serves them. A startup misconfiguration, caught by main (06 §5).
-    explicit HttplibServer(const application::HttpServerOptions& options);
+    HttplibServer(const application::HttpServerOptions& options, logging::JsonLog json_log);
     ~HttplibServer() override;
     HttplibServer(const HttplibServer&) = delete;
     HttplibServer& operator=(const HttplibServer&) = delete;

@@ -30,10 +30,14 @@ WireError wire_error(core::ErrorCode code) noexcept {
             return {.code = "invalid_index_uid", .status = 400};
         case core::ErrorCode::UnknownField:
             return {.code = "unknown_field", .status = 400};
+        case core::ErrorCode::InvalidSearchParameter:
+            return {.code = "invalid_search_parameter", .status = 400};
         case core::ErrorCode::IndexAlreadyExists:
             return {.code = "index_already_exists", .status = 409};
         case core::ErrorCode::RouteNotFound:
             return {.code = "route_not_found", .status = 404};
+        case core::ErrorCode::IndexNotFound:
+            return {.code = "index_not_found", .status = 404};
         case core::ErrorCode::Internal:
             return {.code = "internal", .status = 500};
     }

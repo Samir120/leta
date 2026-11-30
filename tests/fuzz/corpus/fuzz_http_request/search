@@ -1,0 +1,6 @@
+POST /indexes/products/search HTTP/1.1
+Host: leta
+Content-Type: application/json
+Content-Length: 12
+
+{"q":"DDR5"}

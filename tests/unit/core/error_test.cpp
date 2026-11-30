@@ -15,11 +15,13 @@ TEST_CASE("codes a client fixes by changing its request are invalid_request erro
     CHECK(error_type(ErrorCode::PayloadTooLarge) == ErrorType::InvalidRequest);
     CHECK(error_type(ErrorCode::InvalidIndexUid) == ErrorType::InvalidRequest);
     CHECK(error_type(ErrorCode::UnknownField) == ErrorType::InvalidRequest);
+    CHECK(error_type(ErrorCode::InvalidSearchParameter) == ErrorType::InvalidRequest);
     CHECK(error_type(ErrorCode::IndexAlreadyExists) == ErrorType::InvalidRequest);
 }
 
-TEST_CASE("route_not_found is a not_found error", "[FR-71]") {
+TEST_CASE("route_not_found and index_not_found are not_found errors", "[FR-71]") {
     CHECK(error_type(ErrorCode::RouteNotFound) == ErrorType::NotFound);
+    CHECK(error_type(ErrorCode::IndexNotFound) == ErrorType::NotFound);
 }
 
 TEST_CASE("internal is an internal error", "[FR-71]") {

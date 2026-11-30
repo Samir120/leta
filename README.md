@@ -12,10 +12,17 @@ an index that sits next to your system of record and serves the search box — n
 
 ## Status
 
-**Pre-alpha. The only runnable behaviour is `leta --version`.**
+**Pre-alpha: the M1 walking skeleton.** `leta` serves HTTP on port 7700, in memory only — every
+index and document is gone when the process exits, until persistence lands at M7:
 
-The specification set under [`docs/`](docs/) is complete, and the build system, test harness and
-CI are in place. Product code begins at milestone M1. Progress is tracked milestone by milestone in
+- `GET /health`
+- `POST /indexes` creates an index
+- `POST /indexes/{uid}/documents` adds a batch of JSON documents
+- `POST /indexes/{uid}/search` finds the documents containing every word of `q` — exactly, and
+  case-sensitively, among top-level string fields
+
+Each request is logged as one JSON line on stdout. Case and diacritic folding, prefix and typo
+tolerance, and ranking arrive in M2–M5. Progress is tracked milestone by milestone in
 [`docs/04-roadmap.md`](docs/04-roadmap.md) and summarised in [`CHANGELOG.md`](CHANGELOG.md).
 
 *What v1 will look like* and *Design targets* below describe the target, not the present.
@@ -155,16 +162,33 @@ CI runs the same presets with the same commands on exactly those minimum version
 Clang 17 on x86-64 and arm64, and one leg on CMake 3.25 — so code that only a newer toolchain
 accepts fails there rather than for you ([`ci.yml`](.github/workflows/ci.yml)).
 
+### Try it
+
+```bash
+./build/debug/bin/leta &      # one JSON log line per request on stdout; stop it with `kill %1`
+J='Content-Type: application/json'
+curl -s localhost:7700/indexes -H "$J" -d '{"uid":"products"}'
+curl -s localhost:7700/indexes/products/documents -H "$J" \
+  -d '[{"id":1,"name":"Corsair DDR5 6000"},{"id":2,"name":"MSI B650"},{"id":3,"name":"Kingston Fury DDR5"}]'
+curl -s localhost:7700/indexes/products/search -H "$J" -d '{"q":"DDR5"}'
+# {"hits":[{"id":1,"name":"Corsair DDR5 6000"},{"id":3,"name":"Kingston Fury DDR5"}],
+#  "query":"DDR5","limit":20,"offset":0,"estimatedTotalHits":2,"processingTimeMs":0.031}
+```
+
+Matching is exact until M2: `ddr5` finds nothing yet, and neither does `DDR`.
+
 ### Container image
 
 The deployment artifact is a multi-arch OCI image ([ADR-010](docs/adr/010-linux-container-only.md)).
 The [`Dockerfile`](Dockerfile) is a multi-stage build: a Debian toolchain stage compiles `leta`, a
 distroless glibc runtime stage ships it — non-root, with `/data` declared as the volume for the
-data directory. At this milestone the image can only report its version; `HEALTHCHECK` arrives with
-`/health`.
+data directory. The image serves the same API as the binary. It declares no `HEALTHCHECK` yet: the
+distroless runtime has no shell or curl to run one, so it arrives at M12 as `leta --healthcheck`.
+Until graceful shutdown lands (FR-66, M9), run it with `--init`, or `docker stop` waits 10 s.
 
 ```bash
 docker build -t leta:dev --build-arg GIT_COMMIT="$(git rev-parse --short=7 HEAD)" .
+docker run --rm --init -p 7700:7700 leta:dev
 docker run --rm leta:dev --version
 ```
 

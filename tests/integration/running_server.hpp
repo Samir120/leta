@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <string_view>
 #include <thread>
 
 #include <cstdint>
@@ -9,8 +10,10 @@
 
 #include "adapters/http/httplib_server.hpp"
 #include "adapters/http/system_routes.hpp"
+#include "adapters/logging/json_log.hpp"
 #include "application/health_service.hpp"
 #include "application/http_server.hpp"
+#include "core/timestamp.hpp"
 
 namespace leta::testing {
 
@@ -19,6 +22,12 @@ using AddRoutes = std::function<void(application::HttpServer&)>;
 
 inline constexpr const char* Loopback = "127.0.0.1";
 
+/// A log that drops every line. Tests here assert on responses; the line format is pinned by the
+/// unit tests (tests/unit/adapters/logging/json_log_test.cpp).
+inline logging::JsonLog discarding_log() {
+    return logging::JsonLog{[] { return core::Timestamp{}; }, [](std::string_view /*line*/) {}};
+}
+
 /// A real server on an ephemeral loopback port, serving on its own thread for the life of one test.
 /// GET /health is always registered and reports available. Whatever the extra routes reference
 /// must be declared before the RunningServer, so that it outlives the server's workers.
@@ -26,7 +35,7 @@ class RunningServer {
 public:
     explicit RunningServer(const AddRoutes& add_routes = {},
                            const application::HttpServerOptions& options = {})
-        : server_{options}
+        : server_{options, discarding_log()}
         , port_{start_listening(add_routes)}
         ,
         // A failure to serve shows up as the test's own request failing.

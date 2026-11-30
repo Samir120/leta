@@ -8,9 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <ctime>
 
 #include <httplib.h>
@@ -18,6 +18,7 @@
 #include "adapters/http/content_type.hpp"
 #include "adapters/http/error_response.hpp"
 #include "adapters/http/request_id.hpp"
+#include "adapters/logging/json_log.hpp"
 #include "application/http_server.hpp"
 #include "core/error.hpp"
 #include "core/result.hpp"
@@ -81,6 +82,32 @@ std::string to_library_pattern(std::string_view path) {
     return pattern;
 }
 
+// The inverse of to_library_pattern, for the log: cpp-httplib reports the pattern a request
+// matched as it was registered, `/indexes/:uid/search`, and FR-65's route is written the way
+// 02-api-spec.yaml writes it, `/indexes/{uid}/search`. A pattern with no parameter comes back
+// unchanged.
+std::string to_declared_pattern(std::string_view library_pattern) {
+    std::string declared;
+    declared.reserve(library_pattern.size() + 2);
+    bool is_in_parameter = false;
+    for (const char character : library_pattern) {
+        if (character == ':') {
+            declared.push_back('{');
+            is_in_parameter = true;
+            continue;
+        }
+        if (character == '/' && is_in_parameter) {
+            declared.push_back('}');
+            is_in_parameter = false;
+        }
+        declared.push_back(character);
+    }
+    if (is_in_parameter) {
+        declared.push_back('}');
+    }
+    return declared;
+}
+
 // Views into request.path_params, which outlives the handler call they are made for.
 std::vector<PathParameter> path_parameters_of(const httplib::Request& request) {
     std::vector<PathParameter> parameters;
@@ -136,17 +163,15 @@ std::string describe(const std::exception_ptr& exception) {
     }
 }
 
-// A handler threw. The detail goes to the server log, correlated by request id; the client gets
-// only `internal` (06-coding-standards.md §5). stderr until structured logging lands (M1-T4).
-void report_handler_exception(const httplib::Request& /*request*/,
+// A handler threw. The detail goes to the log, correlated by request id; the client gets only
+// `internal` (06-coding-standards.md §5). The logger hook then writes the 500's request line like
+// any other.
+void report_handler_exception(const logging::JsonLog& json_log,
                               httplib::Response& response,
                               const std::exception_ptr& exception) {
-    std::string line{"leta: unhandled exception in request "};
-    line.append(response.get_header_value(RequestIdHeader))
-        .append(": ")
-        .append(describe(exception))
-        .append("\n");
-    static_cast<void>(std::fputs(line.c_str(), stderr));
+    std::string detail{"Unhandled exception in a request handler: "};
+    detail.append(describe(exception));
+    json_log.message(logging::LogLevel::Error, detail, response.get_header_value(RequestIdHeader));
     write_response(response,
                    error_response(core::Error{.code = core::ErrorCode::Internal,
                                               .message = "Internal error."}));
@@ -158,6 +183,34 @@ void ensure_request_id(const httplib::Request& request, httplib::Response& respo
     if (!response.has_header(RequestIdHeader)) {
         response.set_header(RequestIdHeader, resolve_request_id(request));
     }
+}
+
+// How long the request has taken so far. start_time_ is when cpp-httplib began reading the request
+// line, so the figure includes reading the body. Despite its trailing underscore it is a public
+// member of Request, set on every request the server reads (0.59.0); min() is the library's "never
+// set", guarded because subtracting it would overflow.
+std::chrono::microseconds time_since_start(const httplib::Request& request) {
+    if (request.start_time_ == std::chrono::steady_clock::time_point::min()) {
+        return std::chrono::microseconds{0};
+    }
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()
+                                                                 - request.start_time_);
+}
+
+// FR-65: one line per response. cpp-httplib's logger hook is the one place every response passes —
+// routed, made by the library before any route ran, or the 500 after an exception — and it runs
+// after the post-routing hook has set X-Request-Id and before the bytes are sent, so a client
+// holding the response can already find its line. The library calls it under its own mutex.
+void log_request(const logging::JsonLog& json_log,
+                 const httplib::Request& request,
+                 const httplib::Response& response) {
+    const std::string request_id = response.get_header_value(RequestIdHeader);
+    const std::string route = to_declared_pattern(request.matched_route);
+    json_log.request({.request_id = request_id,
+                      .method = request.method,
+                      .route = route,
+                      .status = response.status,
+                      .duration = time_since_start(request)});
 }
 
 // ADR-003 follow-up, verified against 0.59.0: the default queue is a dynamic pool (base
@@ -184,10 +237,19 @@ void configure_limits(httplib::Server& server, const HttpServerOptions& options)
     server.set_write_timeout(static_cast<std::time_t>(options.write_timeout.count()));
 }
 
-void install_hooks(httplib::Server& server) {
+// `json_log` is the server's own (Impl::json_log), which outlives every hook installed here.
+void install_hooks(httplib::Server& server, const logging::JsonLog& json_log) {
     server.set_error_handler(fill_library_error);
-    server.set_exception_handler(report_handler_exception);
+    server.set_exception_handler([&json_log](const httplib::Request& /*request*/,
+                                             httplib::Response& response,
+                                             const std::exception_ptr& exception) {
+        report_handler_exception(json_log, response, exception);
+    });
     server.set_post_routing_handler(ensure_request_id);
+    server.set_logger(
+        [&json_log](const httplib::Request& request, const httplib::Response& response) {
+            log_request(json_log, request, response);
+        });
 }
 
 std::string cannot_listen_message(std::string_view host, std::uint16_t port) {
@@ -278,14 +340,19 @@ public:
 }  // namespace
 
 struct HttplibServer::Impl {
+    explicit Impl(logging::JsonLog log)
+        : json_log{std::move(log)} {}
+
+    // Declared before the server, so destroyed after it: the server's hooks hold a reference.
+    logging::JsonLog json_log;
     InProcessServer server;
 };
 
-HttplibServer::HttplibServer(const HttpServerOptions& options)
-    : impl_{std::make_unique<Impl>()} {
+HttplibServer::HttplibServer(const HttpServerOptions& options, logging::JsonLog json_log)
+    : impl_{std::make_unique<Impl>(std::move(json_log))} {
     configure_worker_pool(impl_->server, options.worker_threads);
     configure_limits(impl_->server, options);
-    install_hooks(impl_->server);
+    install_hooks(impl_->server, impl_->json_log);
 }
 
 HttplibServer::~HttplibServer() = default;
