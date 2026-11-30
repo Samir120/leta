@@ -26,7 +26,9 @@ leta::core::Timestamp fixed_clock() {
 }
 
 // The routes and what they reference, in declaration order: repository and service are built
-// before the server and destroyed after it.
+// before the server and destroyed after it. Never declare one const, though
+// misc-const-correctness asks for it: the route changes the members through references taken at
+// construction, which it cannot see, and changing a const object is undefined behaviour.
 struct IndexApi {
     InMemoryIndexRepository repository;
     IndexService service{repository, fixed_clock};
@@ -37,7 +39,7 @@ struct IndexApi {
 }  // namespace
 
 TEST_CASE("POST /indexes creates an index and answers 201 with it, as JSON", "[FR-02][FR-70]") {
-    const IndexApi api;
+    IndexApi api;  // NOLINT(misc-const-correctness): see IndexApi
     auto client = api.server.client();
     const auto result = client.Post("/indexes", ProductsBody, JsonContentType);
     REQUIRE(result);
@@ -49,7 +51,7 @@ TEST_CASE("POST /indexes creates an index and answers 201 with it, as JSON", "[F
 }
 
 TEST_CASE("POST /indexes for a uid that exists answers 409 index_already_exists", "[FR-02]") {
-    const IndexApi api;
+    IndexApi api;  // NOLINT(misc-const-correctness): see IndexApi
     auto client = api.server.client();
     REQUIRE(client.Post("/indexes", ProductsBody, JsonContentType));
     const auto result = client.Post("/indexes", ProductsBody, JsonContentType);
@@ -61,7 +63,7 @@ TEST_CASE("POST /indexes for a uid that exists answers 409 index_already_exists"
 }
 
 TEST_CASE("a POST body not declared as JSON is refused before the route runs", "[FR-70]") {
-    const IndexApi api;
+    IndexApi api;  // NOLINT(misc-const-correctness): see IndexApi
     auto client = api.server.client();
     const auto refused = client.Post("/indexes", ProductsBody, "text/plain");
     REQUIRE(refused);
