@@ -16,14 +16,6 @@ install_manifest.txt
 Testing/
 
 # ---------------------------------------------------------------------------
-# Working files that stay out of the public repository
-# STATE.md and PROJECT_INSTRUCTIONS.md live in the Claude Project, not here.
-# If a local copy is kept for reference, it is never committed.
-# ---------------------------------------------------------------------------
-/STATE.md
-/PROJECT_INSTRUCTIONS.md
-
-# ---------------------------------------------------------------------------
 # Editors
 # Nothing editor-specific is committed. Language-server behaviour that the whole
 # project should share lives in the editor-agnostic .clangd file at the root.

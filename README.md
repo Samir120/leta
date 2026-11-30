@@ -221,9 +221,7 @@ Everything worth knowing about Leta is in [`docs/`](docs/), numbered in reading 
 Leta is a solo side project, built in public, and the first production workload is the product
 search for [swadestack.com](https://swadestack.com). It is also a deliberate exercise in doing a
 small systems project properly: written specifications before code, requirement IDs traced to
-tests, decisions recorded as ADRs, and benchmarks that can be reproduced. Implementation is drafted
-with an AI pair and reviewed, built and accepted by the maintainer; every design and acceptance
-decision is human.
+tests, decisions recorded as ADRs, and benchmarks that can be reproduced.
 
 ## Contributing
 
