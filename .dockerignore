@@ -9,8 +9,7 @@
 #   build, data      host artefacts; the image builds from source only
 #   docs, *.md       not build inputs. LICENSE and NOTICE stay in: they belong with the sources,
 #                    and src/core/third_party/README.md carries tl::expected's licence
-#   STATE.md, PROJECT_INSTRUCTIONS.md, .env*, CMakeUserPresets.json — never leave the machine
-
+#   .env*, CMakeUserPresets.json — never leave the machine
 *
 !CMakeLists.txt
 !CMakePresets.json

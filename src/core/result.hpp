@@ -1,4 +1,3 @@
-// src/core/result.hpp
 #pragma once
 
 #include <string>
