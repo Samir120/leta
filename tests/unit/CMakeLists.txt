@@ -15,14 +15,18 @@ add_executable(leta_tests
     adapters/http/error_response_test.cpp
     adapters/http/httplib_server_test.cpp
     adapters/http/index_routes_test.cpp
+    adapters/http/json_duration_test.cpp
     adapters/http/json_string_test.cpp
     adapters/http/json_timestamp_test.cpp
     adapters/http/request_id_test.cpp
+    adapters/http/search_routes_test.cpp
     adapters/http/system_routes_test.cpp
+    adapters/logging/json_log_test.cpp
     adapters/storage/in_memory_index_repository_test.cpp
     application/health_service_test.cpp
     application/index_service_test.cpp
     application/ingest_service_test.cpp
+    application/search_service_test.cpp
     core/error_test.cpp
     core/exact_match_index_test.cpp
     core/index_uid_test.cpp

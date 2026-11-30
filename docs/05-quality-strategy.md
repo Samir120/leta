@@ -135,7 +135,7 @@ Every boundary that consumes bytes from outside the process gets a libFuzzer tar
 | `fuzz_http_request` | Raw request bytes, through the whole transport | M1 |
 | `fuzz_json_ingest` | Document batch bodies; checks that kept documents read back unchanged | M1 |
 | `fuzz_create_index` | Create-index bodies | M1 |
-| `fuzz_search_params` | Search request bodies | |
+| `fuzz_search_params` | Search request bodies; checks that an accepted body's `limit` and `offset` lie within FR-27's bounds | M1 |
 | `fuzz_settings` | Settings patch bodies | |
 | `fuzz_wal_replay` | WAL file bytes | |
 | `fuzz_snapshot_read` | Snapshot file bytes | |

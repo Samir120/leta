@@ -1,5 +1,3 @@
-// tests/integration/http_server_test.cpp  — replace from the top through the first "}  //
-// namespace"
 #include "application/http_server.hpp"
 
 #include <stdexcept>
@@ -22,6 +20,7 @@ using leta::application::HttpServerOptions;
 using leta::http::HttplibServer;
 using leta::http::is_acceptable_request_id;
 using leta::http::RequestIdHeader;
+using leta::testing::discarding_log;
 using leta::testing::RunningServer;
 
 void add_echo_route(HttpServer& routes) {
@@ -130,5 +129,6 @@ TEST_CASE("a body over the configured limit is refused with 413 payload_too_larg
 TEST_CASE("a server with no worker threads is refused at construction", "[ADR-003]") {
     HttpServerOptions options;
     options.worker_threads = 0;
-    CHECK_THROWS_AS(HttplibServer{options}, std::invalid_argument);
+    // Parenthesised: the comma in the braces would otherwise split the macro's arguments.
+    CHECK_THROWS_AS((HttplibServer{options, discarding_log()}), std::invalid_argument);
 }

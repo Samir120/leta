@@ -11,8 +11,21 @@ Entries reference the requirement IDs they close, e.g. `Prefix matching on the l
 
 ## [Unreleased]
 
-Pre-alpha. `leta` serves `GET /health` and `POST /indexes` on port 7700, in memory only; nothing
-survives a restart yet.
+Pre-alpha. `leta` serves `GET /health`, `POST /indexes`, `POST /indexes/{uid}/documents` and
+`POST /indexes/{uid}/search` on port 7700, in memory only; nothing survives a restart yet.
+- `POST /indexes/{uid}/documents` adds a JSON array of 1 to 10 000 documents, creating a missing
+  index; each document is stored as the exact bytes sent, and its top-level string values are made
+  searchable by a placeholder whitespace tokenizer. libFuzzer targets for raw HTTP requests,
+  create-index bodies and document batches replay their corpora and fuzz for 20 s on every fuzz
+  run (NFR-07).
+- `POST /indexes/{uid}/search` answers a `SearchResponse` holding the stored documents that contain
+  every word of `q` — exactly and case-sensitively until M2 — paginated by `limit` and `offset`
+  (FR-27), with `estimatedTotalHits` and `processingTimeMs` (FR-28). A missing index answers 404
+  `index_not_found`; unknown fields 400 `unknown_field` (FR-72); `SearchRequest` fields not yet
+  implemented, and v2's `filter`, `facets` and `sort`, 400 `invalid_search_parameter`. A fourth
+  fuzz target covers search bodies (NFR-07).
+- Each response is logged as one JSON line on stdout with time, request id, method, route, status
+  and duration; startup messages and handler exceptions are JSON lines too (FR-65).
 
 ### Added
 - Specification set: project brief, requirements, OpenAPI 3.1 contract and guide, architecture,

@@ -31,7 +31,9 @@ leta::core::Timestamp fixed_clock() {
 }
 
 // Index and document routes over one repository, so what one route creates the other sees. Built
-// before the server and destroyed after it.
+// before the server and destroyed after it. Never declare one const, though
+// misc-const-correctness asks for it: the routes change the members through references taken at
+// construction, which it cannot see, and changing a const object is undefined behaviour.
 struct DocumentApi {
     InMemoryIndexRepository repository;
     IndexService indexes{repository, fixed_clock};
@@ -46,7 +48,7 @@ struct DocumentApi {
 
 TEST_CASE("POST /indexes/{uid}/documents indexes a batch, creating the index, and answers 200",
           "[FR-02][FR-70]") {
-    const DocumentApi api;
+    DocumentApi api;  // NOLINT(misc-const-correctness): see DocumentApi
     auto client = api.server.client();
     const auto result = client.Post(DocumentsPath, ThreeDocuments, JsonContentType);
     REQUIRE(result);
@@ -60,7 +62,7 @@ TEST_CASE("POST /indexes/{uid}/documents indexes a batch, creating the index, an
 }
 
 TEST_CASE("documents posted to an index created with a primary key report it", "[FR-02]") {
-    const DocumentApi api;
+    DocumentApi api;  // NOLINT(misc-const-correctness): see DocumentApi
     auto client = api.server.client();
     REQUIRE(client.Post("/indexes", R"({"uid":"products","primaryKey":"id"})", JsonContentType));
     const auto result = client.Post(DocumentsPath, ThreeDocuments, JsonContentType);
@@ -72,7 +74,7 @@ TEST_CASE("documents posted to an index created with a primary key report it", "
 
 TEST_CASE("a uid outside FR-01's alphabet in the path answers 400 invalid_index_uid",
           "[FR-01][FR-71]") {
-    const DocumentApi api;
+    DocumentApi api;  // NOLINT(misc-const-correctness): see DocumentApi
     auto client = api.server.client();
     const auto result = client.Post("/indexes/bad.uid/documents", ThreeDocuments, JsonContentType);
     REQUIRE(result);

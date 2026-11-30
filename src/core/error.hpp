@@ -18,9 +18,11 @@ enum class ErrorCode : std::uint8_t {
     PayloadTooLarge,
     InvalidIndexUid,
     UnknownField,
-    IndexAlreadyExists,  // 409, not 400: the request is well formed, the name is taken
+    InvalidSearchParameter,  // a search field of the wrong type, out of range, or not supported
+    IndexAlreadyExists,      // 409, not 400: the request is well formed, the name is taken
     // not_found
     RouteNotFound,
+    IndexNotFound,
     // internal
     Internal,
 };

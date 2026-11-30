@@ -1,5 +1,7 @@
 #include "core/exact_match_index.hpp"
 
+#include <algorithm>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,6 +42,25 @@ std::span<const DocId> ExactMatchIndex::documents_containing(std::string_view te
     return found->second;
 }
 
+std::vector<DocId> ExactMatchIndex::documents_containing_all(
+    std::span<const std::string_view> terms) const {
+    if (terms.empty()) {
+        return all_documents();
+    }
+    const std::span<const DocId> first = documents_containing(terms.front());
+    std::vector<DocId> matches{first.begin(), first.end()};
+    for (const std::string_view term : terms.subspan(1)) {
+        std::vector<DocId> narrowed;
+        // Every list ascends, because ids are assigned in insertion order, so one merge pass
+        // intersects two of them and keeps that order.
+        std::ranges::set_intersection(matches,
+                                      documents_containing(term),
+                                      std::back_inserter(narrowed));
+        matches = std::move(narrowed);
+    }
+    return matches;
+}
+
 std::string_view ExactMatchIndex::source(DocId document_id) const {
     return sources_.at(static_cast<std::size_t>(document_id));
 }
@@ -50,6 +71,15 @@ void ExactMatchIndex::record(std::string_view term, DocId document_id) {
     if (documents.empty() || documents.back() != document_id) {
         documents.push_back(document_id);
     }
+}
+
+std::vector<DocId> ExactMatchIndex::all_documents() const {
+    std::vector<DocId> documents;
+    documents.reserve(sources_.size());
+    for (std::uint32_t position = 0; position < sources_.size(); ++position) {
+        documents.push_back(DocId{position});
+    }
+    return documents;
 }
 
 }  // namespace leta::core
